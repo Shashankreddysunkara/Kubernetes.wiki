@@ -58,4 +58,106 @@ Because Kubernetes is a container platform, you can use Docker containers to dev
 
 Let's take a look at the entire Kubernetes Cluster Architecture. As you can tell, its got a lot of boxes, and even more arrows. Let's break this down and build it back up. First up, we have the Master Node. This guy is responsible for the overall management of the Kubernetes Cluster. Its got three components that take care of communication, scheduling, and controllers. These are the API Server, Scheduler, and Cluster Manager. The Kube API Server, as the name states, allows you to interact with the Kubernetes API. It's the front end of the Kubernetes control plane. Next up, we have the Scheduler. The Scheduler watches created Pods, who do not have a Node design yet, and designs the Pod to run on a specific Node. The Controller Manager runs controllers. These are background threads that run tasks in a cluster. The controller actually has a bunch of different roles, but that's all compiled into a single binary. The roles include, the Node Controller, who's responsible for the worker states, the Replication Controller, which is responsible for maintaining the correct number of Pods for the replicated controllers, the End-Point Controller, which joins services and Pods together. Service account and token controllers that handle access management. Finally, there's that CD, which is a simple distributed key value stored. Kubernetes uses etcd as its database and stores all cluster data here. Some of the information that might be stored, is job scheduling info, Pod details, stage information, etc. And, that's the Master Node. You interact with the Master Node using the Kubectl application, which is the command line interface for Kubernetes. Kubectl is also also called Kubectl, in some instances, but I'm going to say Kubectl for the rest of the course. Kubectl has a config file called a Kubeconfig. This file has server information, as well as authentication information to access the API Server. We wouldn't get anywhere without Worker Nodes, though. These Worker Nodes are the Nodes where your applications operate. The Worker Nodes communicate back with the Master Node. Communication to a Worker Node is handled by the Kubelet Process. It's an agent that communicates with the API Server to see if Pods have been designed to the Nodes. It executes Pod containers via the container engine. It mounts and runs Pod volume and secrets. And finally, is aware of Pod of Node states and responds back to the Master. It's safe to say that if the Kubelet isn't working correctly on the Worker Node, you're going to have issues. As I mentioned before, Kubernetes is an container orchestrator, so the expectation is that you have a container native platform running on your Worker Nodes. This is where Docker comes in and works together with Kubelet to run containers on the Node. You could use alternate container platforms, as well, like (mumbles), but not a lot of folks do this anymore. The next process I'll talk about is the Kube-proxy. This process is the Network Proxy and load balancer for the service, on a single Worker Node. It handles the network routing for TCP and UDP Packets, and performs connection forwarding. Alright, we're in homestretch. Having the Docker Demon allows you to run containers. Containers of an application are tightly coupled together in a Pod. By definition, a Pod is the smallest unit that can be scheduled as a deployment in Kubernetes. This group of containers share storage, Linux name space, IP addresses, amongst other things. They're also call located and share resources that are always scheduled together. Once Pods have been deployed, and are running, the Kubelet process communicates with the Pods to check on state and health, and the Kube-proxy routes any packets to the Pods from other resources that might be wanting to communicate with them. Worker Nodes can be exposed to the internet via load balancer. And, traffic coming into the Nodes is also handled by the Kube-proxy, which is how an End-user ends up talking to a Kubernetes application. That's the entire Kubernetes architecture. We'll go into more detail on these components in the coming section. But, from a high level, you know how everything works together.
 
+![k8s arc.](https://github.com/Shashankreddysunkara/Kubernetes/blob/master/Screen%20Shot%202019-05-08%20at%206.05.47%20PM.png)
 
+**Building blocks:**
+***
+
+![k8s cluster](https://github.com/Shashankreddysunkara/Kubernetes/blob/master/Screen%20Shot%202019-05-08%20at%206.09.06%20PM.png)
+
+I covered the overall Kubernetes cluster architecture. In this section, we'll take a deeper look at some of the components and concepts that one uses on worker Nodes to build applications and Kubernetes. This is another way to look at the same architecture, but from a cluster perspective. 
+
+From this perspective, the Master is responsible for managing the cluster. It coordinates all the activities in the cluster and communicates with the Nodes to keep Kubernetes and your applications running. 
+
+The Node serves as a worker machine in the Kubernetes Cluster. 
+
+One important thing to note is that this Node can be a physical computer or a virtual machine. The Node has the following requirements. Each Node must have a Kubelet running, container tooling, like Docker, a kube-proxy process running, and a process like Supervisord, so it can restart components. I'll go over more details of the specifics of these components in a later section. 
+
+**One thing to note is that if you're using Kubernetes in a production like setting, it's recommended that you have at least a three Node cluster. **
+
+For now, we will use **Minikube**, which is a tool run Kubernetes locally. 
+
+It's a lightweight Kubernetes implementation that creates a virtual machine, on your local box, and deploys a simple cluster containing of one single Node. 
+
+Your applications run on Nodes, so let's take a look at the most basic construct needed to build a Kubernetes app. This is called a Pod. In the Kubernetes model, a Pod is the simplest unit that you can interact with. You can create, deploy, and delete Pods, and it represents one running process in your cluster. 
+
+A Pod contains the following things. Your Docker application container, storage resources, a unique network IP, and options that govern how the container should run. In some scenarios, you can have multiple docker containers running in a Pod, but a Pod represents one single unit of deployment, a single instance of an application in Kubernetes that's tightly coupled and shares resources. 
+
+Pods are designed to be ephemeral, disposable entities. I never create Pods just by themselves in a production application. I only do that when I need to test whether the underlying containers actually work. Pods also don't self-heal. If a Pod dies, for some reason, it will not be rescheduled. Also, if a Pod is exited from a Node because of lack of resources, it will not be restarted on different healthier Nodes. There are higher level constructs to manage and add stability to Pods, called controllers. 
+
+**So pro-tip, don't use a Pod directly. Use a controller instead, like a deployment. **
+
+
+Through its life-cycle, a Pod has the following states. 
+
+**Pending**, which means that the Pod has been accepted by the Kubernete system, but a container has not been created yet. 
+
+**Running**, where a Pod has been scheduled on a Node, and all of its containers are created, and at least one container is in a running state. 
+
+**Succeeded**, which means that all the containers in the Pod have exited with an exit stat of zero, which indicates successful execution, and will not be restarted. 
+
+A **failed state**, which means all the containers in the Pod have exited and at least one container has failed and returned a non-zero exit status. 
+
+Or, my favorite, which is the CrashLoopBackOff. This is where a container fails to start, for some reason, and then Kubernetes tries over and over and over again to restart the Pod. 
+
+Now that we've discussed two basic concepts, Nodes and Pods, we'll build on these concepts and talk about deployments, replicasets, and services.
+
+**Deployments, Replicasets, and Services**
+***
+
+We've seen how pods are the basic building blocks in Kubernetes. As discussed, we don't want to use them by themselves and want to use controllers instead. 
+
+Now, we'll go over what controllers are and how they help us. 
+
+Before we dive into the details, it's good to understand what problems controllers actually help us solve. 
+
+These are application reliability, where multiple instances of an application running prevent problems if one or more instance fails. 
+
+Scaling. When your pods experience a high volume of requests, Kubernetes allows you to scale up your pods, allowing for a better user experience. 
+
+And finally, load balancing, where having multiple versions of a pod running allow traffic to flow to different pods and doesn't overload one single pod or a node. 
+
+I'll cover the following kinds of controllers: **ReplicaSets**, **deployments**, **DaemonSets**, **jobs**, and **Services**. 
+
+First off, 
+
+**ReplicaSets:** A ReplicaSet has one job, it ensures that the specified number of replicas for a pod are running at all times. If the number of pods is less than what the ReplicaSet expects, for example, when a pod might have crashed, the ReplicaSet controller will start up a new pod, however, you can't actually declare a ReplicaSet by itself. You'll need to use it within a deployment, so let's look at what that is. 
+
+**Deployments:** A Deployment Controller provides declarative updates for pods and ReplicaSets. This means that you can describe the desired state of a deployment in a YAML file and the Deployment Controller will align the actual state to match. Deployments can be defined to create new ReplicaSets or replace existing ones with new ones. Most applications are packages deployments, so chances are, you'll end up creating Deployments more than anything else.
+
+Essentially, a deployment manages a ReplicaSet which, in turn, manages a pod.
+
+![deployments, replicasets and pod](https://github.com/Shashankreddysunkara/Kubernetes/blob/master/Screen%20Shot%202019-05-08%20at%206.53.36%20PM.png)
+
+The benefit of this architecture is that deployments can automatically support a role-back mechanism. 
+
+A new ReplicaSet is created each time a new Deployment config is deployed, but it also keeps the old ReplicaSet. This allows you to easily roll back to the old state if something isn't quite working correctly. 
+
+Deployment Controllers and objects are higher-level constructs that were introduced to solve specific issues. 
+
+**Pod management:** where running a ReplicaSet allows us to deploy a number of pods and check their status as a single unit. 
+
+**Scaling a ReplicaSet:** which scales out the pods and allows for the deployment to handle more traffic. Pod updates and role-backs, where the Deployment Controller allows updates to the PodTemplateSpec. 
+
+This creates a new ReplicaSet and deploys a newer version of the pod. Also, if you don't like what you see in the newer version of the pod, just roll-back to the old ReplicaSet. 
+
+**Pause and resume:** Sometimes we have larger changesets or multiple updates that need to happen to a deployment. In these scenarios, we can pause a deployment, make all the necessary updates, and then resume the deployment. Once the deployment is resumed, the new ReplicaSet will be started up and the deployment will update as expected. 
+
+Please note that while a deployment is paused, it means that only updates are paused, but traffic will still get passed to the existing ReplicaSet as expected. 
+
+And finally, 
+
+**status:** Getting the deployment status is an easy way to check for the health of your pods and identify issues during a roll-out. We'll go deeper into how deployments work in the demo section of this course. 
+
+You might have come across **Replication Controllers** if you search for Kubernetes controllers. 
+
+**This was an early implementation of ReplicaSets, but it has since been replaced by deployments and ReplicaSets,** so in short, use deployments and ReplicaSets instead. 
+
+Next, **DaemonSets:** DaemonSets ensure that all nodes run a copy of a specific pod. As nodes are added or removed from the cluster, a DaemonSet will add or remove the required pods. Deleting a DaemonSet will also clean up all the pods that it created. The typical use case for a DaemonSet is to run a single log aggregator or monitoring agent on a node. 
+
+
+**Jobs:** A job, as the name suggests, is basically a supervisor process for pods carrying out batch processes to completion. As the pod completes successfully, the job tracks information about the completion state of the pod. Jobs are used to run individual processes that need to run once and complete successfully. Typically, jobs are run as a cron job to run a specific process at a specific time and repeat at another time. 
+
+You might use a cron job to run a nightly report or database backups, for example.
+
+**Service:**  A service provides network connectivity to one or more pods in your cluster. When you create a service, it's designed a unique IP address that never changes through the lifetime of the service. Pods are then configured to talk to the service and can rely on the service IP on any requests that might be sent to the pod. Services are a really important concept because they allow one set of pods to communicate with another set of pods in an easy way. It's a best practice to use a service when you're trying to get two deployments to talk to each other. That way, the pod in the first deployment always has an IP that they can communicate with regardless of whether the pod IPs in the second deployment changes. For example, when your front-end deployment needs to call a back-end deployment, you want to address the back-end with a service IP. Using the Backend Pod IP is a bad choice here because it can change over time and would wreak havoc for your application. A service provides an unchanging address so that the Frontend Pods can effectively talk to them at all times. There's a few kind of services that you can use. Internal services, where an IP is only reachable from within the cluster, this is the cluster IP in Kubernetes speak, then there are external services where services running web servers, or publicly accessible pods, are exposed through an external endpoint. These endpoints are available on each node through a specific port. This is called a NodePort in Kubernetes speak. And finally, we have the load balancer. This is for use cases when you want to expose your application to the public internet. It's only used when you are using Kubernetes in a cloud environment backed by a cloud provider such as AWS. I've covered a lot of basic concepts in this section. If you're a little fuzzy on some of this, I think that seeing it in action in our demo section will help clarity some of these concepts. Next up, we will learn about how to organize your applications with Labels, Selectors, and NameSpaces. 
